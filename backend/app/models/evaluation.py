@@ -9,3 +9,5 @@ class Evaluation(db.Model):
     date = db.Column(db.Date)
     average_score = db.Column(db.Float)
     status = db.Column(db.String)
+
+    answers = db.relationship('Answer', backref='evaluation', cascade='all, delete-orphan')

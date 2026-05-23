@@ -1,10 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Search, Filter, Download, Eye, Calendar, ChevronDown, Clock, MapPin, User } from 'lucide-react';
+import { Filter, Download, Eye, Calendar, ChevronDown, Clock, MapPin, User } from 'lucide-react';
 import Card from '../components/common/Card';
 import Button from '../components/common/Button';
-import axios from 'axios';
 import PillarChart from '../components/charts/PillarChart';
+import api from '../services/api';
 
 const Evaluations = () => {
   const [user, setUser] = useState(null);
@@ -17,8 +17,8 @@ const Evaluations = () => {
   const [selectedInspector, setSelectedInspector] = useState('all');
   const [dateRange, setDateRange] = useState({ start: '', end: '' });
   const [expandedEvaluation, setExpandedEvaluation] = useState(null);
-
-  const token = localStorage.getItem('token');
+  const [error, setError] = useState('');
+  const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
     const currentUser = JSON.parse(localStorage.getItem('user'));
@@ -27,10 +27,10 @@ const Evaluations = () => {
     const fetchData = async () => {
       try {
         const [evalRes, envRes, userRes, qstRes] = await Promise.all([
-          axios.get('http://localhost:5000/api/evaluations', { headers: { Authorization: `Bearer ${token}` } }),
-          axios.get('http://localhost:5000/api/environments', { headers: { Authorization: `Bearer ${token}` } }),
-          axios.get('http://localhost:5000/api/users', { headers: { Authorization: `Bearer ${token}` } }),
-          axios.get('http://localhost:5000/api/questions', { headers: { Authorization: `Bearer ${token}` } })
+          api.get('/evaluations/'),
+          api.get('/environments/'),
+          api.get('/employees/'),
+          api.get('/questions/')
         ]);
 
         setEvaluations(evalRes.data);
@@ -38,12 +38,14 @@ const Evaluations = () => {
         setInspectors(userRes.data.filter(u => u.role === 'inspector'));
         setQuestions(qstRes.data);
       } catch (err) {
-        console.error('Erro ao carregar avaliações:', err);
+        setError('Erro ao carregar avaliações.');
+      } finally {
+        setIsLoading(false);
       }
     };
 
     fetchData();
-  }, [token]);
+  }, []);
 
   const getScoreColor = (score) => {
     if (score >= 4) return 'text-green-600';
@@ -55,8 +57,9 @@ const Evaluations = () => {
     const environment = environments.find(env => env.id === evaluation.environmentId);
     const inspector = inspectors.find(ins => ins.id === evaluation.inspectorId);
 
-    const matchesSearch = environment?.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      inspector?.name.toLowerCase().includes(searchTerm.toLowerCase());
+    const matchesSearch =
+      (environment?.name?.toLowerCase() || '').includes(searchTerm.toLowerCase()) ||
+      (inspector?.name?.toLowerCase() || inspector?.fullName?.toLowerCase() || '').includes(searchTerm.toLowerCase());
     const matchesEnvironment = selectedEnvironment === 'all' || evaluation.environmentId === selectedEnvironment;
     const matchesInspector = selectedInspector === 'all' || evaluation.inspectorId === selectedInspector;
     const matchesDate = (!dateRange.start || evaluation.date >= dateRange.start) &&
@@ -70,14 +73,17 @@ const Evaluations = () => {
   };
 
   const calculateAverageScores = (evaluation) => {
-    const scores = evaluation.answers.map(a => a.score).filter(s => s !== null && s !== undefined);
+    if (evaluation.averageScore !== undefined && evaluation.averageScore !== null) {
+      return evaluation.averageScore;
+    }
+    const scores = (evaluation.answers || []).map(a => a.score).filter(s => s !== null && s !== undefined);
     return scores.length ? (scores.reduce((a, b) => a + b, 0) / scores.length) : 0;
   };
 
   const groupByPillar = (answers) => {
     const scores = {};
     const counts = {};
-    answers.forEach(a => {
+    (answers || []).forEach(a => {
       const question = questions.find(q => q.id === a.questionId);
       if (!question) return;
       if (!scores[question.pillar]) {
@@ -87,12 +93,15 @@ const Evaluations = () => {
       scores[question.pillar] += a.score;
       counts[question.pillar]++;
     });
-    const result = {};
-    Object.keys(scores).forEach(pillar => {
-      result[pillar] = parseFloat((scores[pillar] / counts[pillar]).toFixed(2));
-    });
-    return result;
+    return Object.keys(scores).map(pillar => ({
+      pillar,
+      score: parseFloat((scores[pillar] / counts[pillar]).toFixed(2)),
+    }));
   };
+
+  if (isLoading) {
+    return <div className="page-container text-gray-500">Carregando avaliações...</div>;
+  }
 
   return (
     <div className="page-container">
@@ -116,6 +125,12 @@ const Evaluations = () => {
         )}
       </div>
 
+      {error && (
+        <div className="bg-red-50 border border-red-200 text-red-600 px-4 py-3 rounded mb-6">
+          {error}
+        </div>
+      )}
+
       <Card className="mb-6">
         <div className="flex items-center mb-4">
           <Filter className="h-5 w-5 text-gray-400 mr-2" />
@@ -138,7 +153,7 @@ const Evaluations = () => {
             <label className="form-label">Avaliador</label>
             <select className="form-select" value={selectedInspector} onChange={e => setSelectedInspector(e.target.value)}>
               <option value="all">Todos os avaliadores</option>
-              {inspectors.map(ins => (<option key={ins.id} value={ins.id}>{ins.name}</option>))}
+              {inspectors.map(ins => (<option key={ins.id} value={ins.id}>{ins.name || ins.fullName}</option>))}
             </select>
           </div>
           <div>
@@ -169,7 +184,7 @@ const Evaluations = () => {
                       <h3 className="text-lg font-semibold">{environment?.name}</h3>
                     </div>
                     <div className="flex items-center space-x-4 text-sm text-gray-500">
-                      <div className="flex items-center"><User className="h-4 w-4 mr-1" />{inspector?.name}</div>
+                      <div className="flex items-center"><User className="h-4 w-4 mr-1" />{inspector?.name || inspector?.fullName}</div>
                       <div className="flex items-center"><Clock className="h-4 w-4 mr-1" />{new Date(evaluation.date).toLocaleDateString()}</div>
                     </div>
                   </div>
@@ -193,7 +208,7 @@ const Evaluations = () => {
                       <div>
                         <h4 className="text-sm font-medium text-gray-700 mb-4">Observações</h4>
                         <div className="space-y-4">
-                          {evaluation.answers.filter(a => a.observation).map(a => {
+                          {(evaluation.answers || []).filter(a => a.observation).map(a => {
                             const question = questions.find(q => q.id === a.questionId);
                             return (
                               <div key={a.questionId} className="bg-gray-50 rounded-lg p-4">
@@ -219,6 +234,12 @@ const Evaluations = () => {
           );
         })}
       </div>
+
+      {filteredEvaluations.length === 0 && (
+        <div className="text-center py-12 text-gray-500">
+          Nenhuma avaliação encontrada.
+        </div>
+      )}
     </div>
   );
 };

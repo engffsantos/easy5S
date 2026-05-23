@@ -71,7 +71,7 @@ const App = () => {
           <Route
             path="/evaluations/new"
             element={
-              <ProtectedRoute allowedRoles={['manager', 'inspector']}>
+              <ProtectedRoute allowedRoles={['admin', 'manager', 'inspector']}>
                 <EvaluationForm />
               </ProtectedRoute>
             }

@@ -6,6 +6,7 @@ class CorrectiveAction(db.Model):
     id = db.Column(db.String, primary_key=True)
     environment_id = db.Column(db.String, db.ForeignKey('environments.id'))
     employee_id = db.Column(db.String, db.ForeignKey('users.id'))
+    evaluation_id = db.Column(db.String, db.ForeignKey('evaluations.id'), nullable=True)
     description = db.Column(db.Text)
     deadline_type = db.Column(db.String)
     deadline_date = db.Column(db.Date)

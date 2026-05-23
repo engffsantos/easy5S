@@ -9,5 +9,6 @@ class Environment(db.Model):
     type = db.Column(db.String, nullable=False)
     block = db.Column(db.String, nullable=False)
     description = db.Column(db.Text, nullable=True)
+    status = db.Column(db.String, nullable=False, default='active')
 
     responsible_employees = db.relationship('EnvironmentEmployee', back_populates='environment', cascade='all, delete-orphan')

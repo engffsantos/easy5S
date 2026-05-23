@@ -8,3 +8,5 @@ class Answer(db.Model):
     question_id = db.Column(db.String, db.ForeignKey('questions.id'))
     score = db.Column(db.Integer)
     observation = db.Column(db.Text)
+
+    question = db.relationship('Question')

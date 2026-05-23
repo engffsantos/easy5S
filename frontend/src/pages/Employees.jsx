@@ -4,7 +4,7 @@ import Card from '../components/common/Card';
 import Button from '../components/common/Button';
 import EditEmployeeModal from '../components/modals/EditEmployeeModal';
 import { useAuth } from '../context/AuthContext';
-import axios from 'axios';
+import api from '../services/api';
 
 const Employees = () => {
   const { user } = useAuth();
@@ -15,23 +15,21 @@ const Employees = () => {
   const [selectedEnvironment, setSelectedEnvironment] = useState('all');
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [editingEmployee, setEditingEmployee] = useState(null);
+  const [error, setError] = useState('');
 
   const fetchData = async () => {
     try {
-      const token = localStorage.getItem('token');
-      const config = { headers: { Authorization: `Bearer ${token}` } };
-
       const [empRes, envRes, empEnvRes] = await Promise.all([
-        axios.get('http://localhost:5000/api/employees/', config),
-        axios.get('http://localhost:5000/api/environments/', config),
-        axios.get('http://localhost:5000/api/environment_employees/', config)
+        api.get('/employees/'),
+        api.get('/environments/'),
+        api.get('/environment_employees/')
       ]);
 
       setEmployees(empRes.data);
       setEnvironments(envRes.data);
       setEmployeeEnvs(empEnvRes.data);
     } catch (err) {
-      console.error('Erro ao buscar dados:', err);
+      setError('Erro ao buscar dados.');
     }
   };
 
@@ -57,32 +55,26 @@ const Employees = () => {
 
   const handleDeleteEmployee = async (id) => {
     try {
-      const token = localStorage.getItem('token');
-      const config = { headers: { Authorization: `Bearer ${token}` } };
-      await axios.delete(`http://localhost:5000/api/employees/${id}`, config);
+      await api.delete(`/employees/${id}`);
       fetchData();
     } catch (err) {
-      console.error('Erro ao excluir funcionário:', err);
+      setError(err.response?.data?.error || 'Erro ao excluir funcionário.');
     }
   };
 
   const handleSubmitEmployee = async (data) => {
     try {
-      const token = localStorage.getItem('token');
-      const config = { headers: { Authorization: `Bearer ${token}` } };
-
       if (data.id) {
-        await axios.put(`http://localhost:5000/api/employees/${data.id}`, data, config);
+        await api.put(`/employees/${data.id}`, data);
       } else {
-        await axios.post('http://localhost:5000/api/employees/', data, config);
+        await api.post('/employees/', data);
       }
 
-      console.log('Funcionário salvo:', data);
       setIsEditModalOpen(false);
       setEditingEmployee(null);
       fetchData();
     } catch (error) {
-      console.error('Erro ao salvar funcionário:', error.response?.data || error.message);
+      setError(error.response?.data?.error || 'Erro ao salvar funcionário.');
     }
   };
 
@@ -116,7 +108,7 @@ const Employees = () => {
           </p>
         </div>
 
-        {user?.role === 'manager' && (
+        {['admin', 'manager'].includes(user?.role) && (
           <Button
             variant="primary"
             leftIcon={<Plus className="h-4 w-4" />}
@@ -126,6 +118,12 @@ const Employees = () => {
           </Button>
         )}
       </div>
+
+      {error && (
+        <div className="bg-red-50 border border-red-200 text-red-600 px-4 py-3 rounded mb-6">
+          {error}
+        </div>
+      )}
 
       <Card className="mb-6">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -206,7 +204,7 @@ const Employees = () => {
                 </div>
               </div>
 
-              {user?.role === 'manager' && (
+              {['admin', 'manager'].includes(user?.role) && (
                 <div className="flex justify-end space-x-2 mt-4 pt-4 border-t">
                   <Button
                     variant="outline"

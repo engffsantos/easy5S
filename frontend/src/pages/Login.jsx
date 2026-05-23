@@ -1,35 +1,24 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import axios from 'axios';
 import { ClipboardCheck, User, Lock } from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
 
 const Login = () => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
-  const [isLoading, setIsLoading] = useState(false);
+  const { login, loading } = useAuth();
   const navigate = useNavigate();
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
-    setIsLoading(true);
 
     try {
-      const response = await axios.post('http://localhost:5000/api/login', { email, password });
-
-      const { access_token, user } = response.data;
-
-      // Salva no localStorage
-      localStorage.setItem('token', access_token);
-      localStorage.setItem('user', JSON.stringify(user));
-
-      // Redireciona para a dashboard
+      await login(email, password);
       navigate('/dashboard');
     } catch (err) {
       setError('Email ou senha inválidos');
-    } finally {
-      setIsLoading(false);
     }
   };
 
@@ -41,7 +30,7 @@ const Login = () => {
             <ClipboardCheck className="h-12 w-12" />
           </div>
           <h2 className="mt-2 text-2xl font-bold">Sistema de Avaliação 5S</h2>
-          <p className="mt-1">SENAI Birigui</p>
+          <p className="mt-1">Easy5S</p>
         </div>
 
         <div className="p-8">
@@ -92,22 +81,10 @@ const Login = () => {
               </div>
             </div>
 
-            <div>
-              <button
-                type="submit"
-                disabled={isLoading}
-                className="btn btn-primary w-full"
-              >
-                {isLoading ? 'Entrando...' : 'Login'}
-              </button>
-            </div>
+            <button type="submit" disabled={loading} className="btn btn-primary w-full">
+              {loading ? 'Entrando...' : 'Login'}
+            </button>
           </form>
-
-          <div className="mt-6 text-sm text-gray-600 text-center">
-            <p>Para fins de teste, use:</p>
-            <p className="mt-1"><strong>Manager:</strong> admin@senai.com</p>
-            <p><strong>Senha:</strong> 123</p>
-          </div>
         </div>
       </div>
     </div>

@@ -3,7 +3,7 @@ import { Plus, Search, Edit, Trash2, CheckCircle, XCircle } from 'lucide-react';
 import Card from '../components/common/Card';
 import Button from '../components/common/Button';
 import NewEnvironmentModal from '../components/modals/NewEnvironmentModal';
-import axios from 'axios';
+import api from '../services/api';
 
 const environmentTypes = {
   classroom: 'Sala de Aula',
@@ -22,26 +22,24 @@ const Environments = () => {
   const [editingEnvironment, setEditingEnvironment] = useState(null);
   const [environments, setEnvironments] = useState([]);
   const [employees, setEmployees] = useState([]);
+  const [error, setError] = useState('');
 
   useEffect(() => {
-    const token = localStorage.getItem('token');
     const currentUser = JSON.parse(localStorage.getItem('user'));
     setUser(currentUser);
 
     const fetchData = async () => {
       try {
-        const headers = { Authorization: `Bearer ${token}` };
-
         const [envRes, empRes] = await Promise.all([
-          axios.get('http://localhost:5000/api/environments/', { headers }),
-          axios.get('http://localhost:5000/api/employees/', { headers })
+          api.get('/environments/'),
+          api.get('/employees/')
         ]);
 
         setEnvironments(envRes.data);
         const responsibleEmployees = empRes.data.filter(emp => emp.role === 'responsible');
         setEmployees(responsibleEmployees);
       } catch (error) {
-        console.error('Erro ao buscar dados de ambientes ou funcionários:', error);
+        setError('Erro ao buscar dados de ambientes ou funcionários.');
       }
     };
 
@@ -61,17 +59,29 @@ const Environments = () => {
 
   const handleCreateEnvironment = async (environmentData) => {
     try {
-      const token = localStorage.getItem('token');
-      const headers = { Authorization: `Bearer ${token}` };
+      const response = editingEnvironment
+        ? await api.put(`/environments/${editingEnvironment.id}`, environmentData)
+        : await api.post('/environments/', environmentData);
 
-      const response = await axios.post('http://localhost:5000/api/environments/', environmentData, { headers });
-      console.log('Ambiente criado:', response.data);
-
-      setEnvironments(prev => [...prev, environmentData]);
+      setEnvironments(prev => editingEnvironment
+        ? prev.map(env => env.id === response.data.id ? response.data : env)
+        : [...prev, response.data]);
     } catch (error) {
-      console.error('Erro ao criar ambiente:', error.response?.data || error.message);
+      setError(error.response?.data?.error || 'Erro ao salvar ambiente.');
     } finally {
       setIsNewModalOpen(false);
+      setEditingEnvironment(null);
+    }
+  };
+
+  const handleDeleteEnvironment = async (environmentId) => {
+    try {
+      await api.delete(`/environments/${environmentId}`);
+      setEnvironments(prev => prev.map(env => (
+        env.id === environmentId ? { ...env, status: 'inactive', isActive: false } : env
+      )));
+    } catch (error) {
+      setError(error.response?.data?.error || 'Erro ao excluir ambiente.');
     }
   };
 
@@ -79,7 +89,7 @@ const Environments = () => {
     <div className="page-container">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-8">
         <h1 className="page-title mb-4 sm:mb-0">Ambientes</h1>
-        {user?.role === 'manager' && (
+        {['admin', 'manager'].includes(user?.role) && (
           <Button
             variant="primary"
             leftIcon={<Plus className="h-4 w-4" />}
@@ -92,6 +102,12 @@ const Environments = () => {
           </Button>
         )}
       </div>
+
+      {error && (
+        <div className="bg-red-50 border border-red-200 text-red-600 px-4 py-3 rounded mb-6">
+          {error}
+        </div>
+      )}
 
       <Card className="mb-6">
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -171,17 +187,25 @@ const Environments = () => {
 
             <p className="text-sm text-gray-600 mb-4">{environment.description}</p>
 
-            {user?.role === 'manager' && (
+            {['admin', 'manager'].includes(user?.role) && (
               <div className="flex justify-end space-x-2 mt-4 pt-4 border-t">
                 <Button
                   variant="outline"
                   size="sm"
                   leftIcon={<Edit className="h-4 w-4" />}
-                  onClick={() => setEditingEnvironment(environment)}
+                  onClick={() => {
+                    setEditingEnvironment(environment);
+                    setIsNewModalOpen(true);
+                  }}
                 >
                   Editar
                 </Button>
-                <Button variant="danger" size="sm" leftIcon={<Trash2 className="h-4 w-4" />}>
+                <Button
+                  variant="danger"
+                  size="sm"
+                  leftIcon={<Trash2 className="h-4 w-4" />}
+                  onClick={() => handleDeleteEnvironment(environment.id)}
+                >
                   Excluir
                 </Button>
               </div>

@@ -1,7 +1,7 @@
 from flask import Flask, jsonify
+from flask_cors import CORS
 from flask_sqlalchemy import SQLAlchemy
 from flask_migrate import Migrate
-from flask_cors import CORS
 from flask_jwt_extended import JWTManager
 from .config import Config
 
@@ -18,11 +18,11 @@ def create_app():
     migrate.init_app(app, db)
     jwt.init_app(app)
 
-    # CORS configurado para permitir origem do frontend
-    #CORS(app, origins=["http://localhost:3000"], supports_credentials=True)
-    from flask_cors import CORS
-
-    CORS(app, resources={r"/api/*": {"origins": "http://localhost:3000"}}, supports_credentials=True)
+    CORS(
+        app,
+        resources={r"/api/*": {"origins": app.config["FRONTEND_ORIGIN"]}},
+        supports_credentials=True
+    )
 
     # Manipuladores para evitar redirects em erros de autenticação (CORS-safe)
     @jwt.unauthorized_loader
@@ -65,6 +65,18 @@ def create_app():
 
     from app.routes.actions import actions_bp
     app.register_blueprint(actions_bp)
+
+    from app.routes.questions import questions_bp
+    app.register_blueprint(questions_bp)
+
+    from app.routes.evaluations import evaluations_bp
+    app.register_blueprint(evaluations_bp)
+
+    from app.routes.dashboard import dashboard_bp
+    app.register_blueprint(dashboard_bp)
+
+    from app.commands.seed import register_seed_commands
+    register_seed_commands(app)
 
     @app.route('/')
     def index():

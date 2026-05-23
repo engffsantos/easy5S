@@ -14,24 +14,24 @@ ChartJS.register(RadialLinearScale, PointElement, LineElement, Filler, Tooltip, 
 
 // Exemplo de nomes e cores (substitua conforme necessário)
 const pillarNames = {
-  limpeza: 'Limpeza',
-  organização: 'Organização',
-  saúde: 'Saúde',
-  padronização: 'Padronização',
-  disciplina: 'Disciplina',
+  seiri: 'Utilização',
+  seiton: 'Organização',
+  seiso: 'Limpeza',
+  seiketsu: 'Padronização',
+  shitsuke: 'Disciplina',
 };
 
 const pillarColors = {
-  limpeza: '#36A2EB',
-  organização: '#FFCE56',
-  saúde: '#FF6384',
-  padronização: '#4BC0C0',
-  disciplina: '#9966FF',
+  seiri: '#36A2EB',
+  seiton: '#FFCE56',
+  seiso: '#FF6384',
+  seiketsu: '#4BC0C0',
+  shitsuke: '#9966FF',
 };
 
 const PillarChart = ({ scores, height = 300, width = '100%' }) => {
   const data = {
-    labels: scores.map(score => pillarNames[score.pillar]),
+    labels: scores.map(score => pillarNames[score.pillar] || score.pillar),
     datasets: [{
       label: 'Pontuação',
       data: scores.map(score => score.score),
@@ -66,7 +66,7 @@ const PillarChart = ({ scores, height = 300, width = '100%' }) => {
           label: (context) => {
             const index = context.dataIndex;
             const pillar = scores[index].pillar;
-            return `${pillarNames[pillar]}: ${context.raw}`;
+            return `${pillarNames[pillar] || pillar}: ${context.raw}`;
           },
         },
       },
