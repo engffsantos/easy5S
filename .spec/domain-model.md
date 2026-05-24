@@ -176,6 +176,7 @@ id
 environment_id
 employee_id
 evaluation_id
+question_id
 description
 deadline_type
 deadline_date
@@ -210,3 +211,40 @@ Regras:
 - resposta deve aceitar observacao;
 - quando aplicavel, deve aceitar imagem de comprovacao;
 - gestor ou inspetor deve poder aprovar ou rejeitar.
+- acao criada por avaliacao deve apontar para pergunta respondida com nota ate 3.
+- alteracao de status deve respeitar o ciclo `open|in_progress|rejected -> answered -> approved|rejected`.
+- reabertura so deve ocorrer de `rejected` para `in_progress`.
+
+## CorrectiveActionEvent
+
+Historico auditavel de eventos de uma acao corretiva.
+
+Campos minimos:
+
+```txt
+id
+action_id
+user_id
+event_type
+from_status
+to_status
+observation
+created_at
+```
+
+Tipos de evento:
+
+```txt
+created
+answered
+approved
+rejected
+reopened
+```
+
+Regras:
+
+- toda criacao de acao corretiva deve registrar evento `created`;
+- toda resposta deve registrar evento `answered`;
+- toda aprovacao, rejeicao ou reabertura deve registrar evento correspondente;
+- eventos nao devem ser apagados em fluxo normal do produto.

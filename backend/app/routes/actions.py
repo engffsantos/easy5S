@@ -17,6 +17,12 @@ actions_bp = Blueprint('actions', __name__, url_prefix='/api/actions')
 
 VALID_DEADLINE_TYPES = {'short', 'medium', 'long'}
 REVIEW_ROLES = {'admin', 'manager', 'inspector'}
+RESPONDABLE_STATUSES = {'open', 'in_progress', 'rejected'}
+TRANSITIONS = {
+    'approved': {'answered'},
+    'rejected': {'answered'},
+    'in_progress': {'rejected'},
+}
 
 
 def _parse_date(value):
@@ -176,7 +182,7 @@ def create_action():
         deadline_date=validated['deadline_date'],
         observation=data.get('observation'),
         proof_image_url=data.get('proofImageUrl'),
-        status=data.get('status', 'open'),
+        status='open',
     )
     db.session.add(action)
     db.session.flush()
@@ -185,7 +191,7 @@ def create_action():
         'created',
         user_id=get_jwt_identity(),
         from_status=None,
-        to_status=action.status,
+        to_status='open',
         observation=data.get('observation'),
     )
     db.session.commit()
@@ -208,7 +214,8 @@ def update_action(action_id):
         return permission_error
 
     data = request.get_json() or {}
-    previous_status = action.status
+    if 'status' in data:
+        return jsonify({'error': 'Use os endpoints especificos para alterar status'}), 400
 
     if can_review(current_user):
         action.description = data.get('description', action.description)
@@ -225,17 +232,6 @@ def update_action(action_id):
 
     action.observation = data.get('observation', action.observation)
     action.proof_image_url = data.get('proofImageUrl', action.proof_image_url)
-    action.status = data.get('status', 'answered' if current_user.role == 'responsible' else action.status)
-
-    if action.status != previous_status:
-        create_action_event(
-            action,
-            'status_updated',
-            user_id=current_user.id,
-            from_status=previous_status,
-            to_status=action.status,
-            observation=data.get('observation'),
-        )
 
     db.session.commit()
     return jsonify(serialize_action(action)), 200
@@ -255,6 +251,8 @@ def respond_action(action_id):
     permission_error = ensure_can_respond(action, current_user)
     if permission_error:
         return permission_error
+    if action.status not in RESPONDABLE_STATUSES:
+        return jsonify({'error': 'Ação corretiva não pode ser respondida neste status'}), 409
 
     data = request.form if request.form else (request.get_json() or {})
     previous_status = action.status
@@ -284,6 +282,8 @@ def transition_action(action_id, target_status, event_type):
 
     if not can_review(current_user):
         return jsonify({'error': 'Permissão negada'}), 403
+    if action.status not in TRANSITIONS[target_status]:
+        return jsonify({'error': 'Transição de status inválida'}), 409
 
     data = request.get_json() or {}
     previous_status = action.status

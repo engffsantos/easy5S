@@ -182,6 +182,29 @@ Response:
         "score": 4,
         "observation": "Organizado"
       }
+    ],
+    "correctiveActions": [
+      {
+        "id": "uuid",
+        "questionId": "uuid",
+        "employeeId": "uuid",
+        "description": "Organizar armario",
+        "deadlineType": "short",
+        "deadlineDate": "2026-05-30",
+        "status": "open",
+        "events": [
+          {
+            "id": "uuid",
+            "actionId": "uuid",
+            "userId": "uuid",
+            "eventType": "created",
+            "fromStatus": null,
+            "toStatus": "open",
+            "observation": null,
+            "createdAt": "2026-05-23T10:00:00"
+          }
+        ]
+      }
     ]
   }
 ]
@@ -202,8 +225,17 @@ Request:
   "answers": [
     {
       "questionId": "uuid",
-      "score": 4,
+      "score": 2,
       "observation": "Observacao"
+    }
+  ],
+  "correctiveActions": [
+    {
+      "questionId": "uuid",
+      "employeeId": "uuid",
+      "description": "Organizar e identificar os materiais da bancada",
+      "deadlineType": "short",
+      "deadlineDate": "2026-05-30"
     }
   ]
 }
@@ -213,6 +245,9 @@ Regra:
 
 - backend deve calcular `averageScore`;
 - frontend nao deve enviar media como fonte de verdade.
+- `correctiveActions` e opcional;
+- acao corretiva em avaliacao so pode referenciar pergunta respondida com nota ate 3;
+- a criacao da avaliacao, respostas e acoes corretivas deve ser atomica.
 
 ## Acoes corretivas
 
@@ -229,9 +264,25 @@ Response:
     "description": "Organizar armario",
     "environmentId": "uuid",
     "employeeId": "uuid",
+    "evaluationId": "uuid",
+    "questionId": "uuid",
     "deadlineType": "short",
     "deadlineDate": "2026-05-30",
-    "status": "open"
+    "observation": "Resposta do responsavel",
+    "proofImageUrl": "https://exemplo.com/prova.jpg",
+    "status": "open",
+    "events": [
+      {
+        "id": "uuid",
+        "actionId": "uuid",
+        "userId": "uuid",
+        "eventType": "created",
+        "fromStatus": null,
+        "toStatus": "open",
+        "observation": null,
+        "createdAt": "2026-05-23T10:00:00"
+      }
+    ]
   }
 ]
 ```
@@ -242,7 +293,51 @@ Requer JWT e perfil `admin`, `manager` ou `inspector`.
 
 ### PUT /api/actions/:id
 
-Permite atualizar status, observacao e evidencia.
+Permite atualizar dados da acao, observacao e evidencia.
+
+Nao permite alterar `status`. Status deve ser alterado apenas pelos endpoints de ciclo de vida.
+
+### POST /api/actions/:id/respond
+
+Requer JWT. Permite resposta quando status atual for `open`, `in_progress` ou `rejected`.
+
+Responsavel so pode responder acao atribuida a ele. `admin`, `manager` e `inspector` tambem podem responder.
+
+Transicao:
+
+```txt
+open|in_progress|rejected -> answered
+```
+
+### POST /api/actions/:id/approve
+
+Requer JWT e perfil `admin`, `manager` ou `inspector`.
+
+Transicao:
+
+```txt
+answered -> approved
+```
+
+### POST /api/actions/:id/reject
+
+Requer JWT e perfil `admin`, `manager` ou `inspector`.
+
+Transicao:
+
+```txt
+answered -> rejected
+```
+
+### POST /api/actions/:id/reopen
+
+Requer JWT e perfil `admin`, `manager` ou `inspector`.
+
+Transicao:
+
+```txt
+rejected -> in_progress
+```
 
 ## Dashboard
 

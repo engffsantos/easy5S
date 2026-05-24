@@ -85,6 +85,7 @@ def create_evaluation():
 
     valid_answers = []
     answered_question_ids = set()
+    score_by_question = {}
     for answer_data in answers:
         score = answer_data.get('score')
         question_id = answer_data.get('questionId')
@@ -96,6 +97,7 @@ def create_evaluation():
             return jsonify({'error': 'Pergunta não encontrada'}), 404
         valid_answers.append(answer_data)
         answered_question_ids.add(question_id)
+        score_by_question[question_id] = score
 
     valid_actions = []
     for action_data in corrective_actions:
@@ -113,6 +115,8 @@ def create_evaluation():
             return jsonify(body), status
         if action_payload['questionId'] not in answered_question_ids:
             return jsonify({'error': 'Ação corretiva deve referenciar uma pergunta respondida'}), 400
+        if score_by_question[action_payload['questionId']] > 3:
+            return jsonify({'error': 'Ação corretiva permitida apenas para notas até 3'}), 400
         valid_actions.append((action_payload, validated))
 
     average_score = sum(answer['score'] for answer in valid_answers) / len(valid_answers)
