@@ -20,6 +20,14 @@ const Evaluations = () => {
   const [error, setError] = useState('');
   const [isLoading, setIsLoading] = useState(true);
 
+  const statusLabels = {
+    open: 'Aberta',
+    in_progress: 'Em andamento',
+    answered: 'Respondida',
+    approved: 'Aprovada',
+    rejected: 'Rejeitada',
+  };
+
   useEffect(() => {
     const currentUser = JSON.parse(localStorage.getItem('user'));
     setUser(currentUser);
@@ -220,6 +228,48 @@ const Evaluations = () => {
                               </div>
                             );
                           })}
+                        </div>
+                      </div>
+                      <div>
+                        <h4 className="text-sm font-medium text-gray-700 mb-4">Ações Corretivas</h4>
+                        <div className="space-y-4">
+                          {(evaluation.correctiveActions || []).map(action => {
+                            const question = questions.find(q => q.id === action.questionId);
+                            return (
+                              <div key={action.id} className="bg-gray-50 rounded-lg p-4">
+                                <div className="flex items-start justify-between gap-3">
+                                  <div>
+                                    <p className="font-medium text-sm">{action.description}</p>
+                                    {question && (
+                                      <p className="text-xs text-gray-500 mt-1">Pergunta: {question.text}</p>
+                                    )}
+                                  </div>
+                                  <span className="text-xs font-medium px-2 py-1 rounded bg-blue-100 text-blue-800">
+                                    {statusLabels[action.status] || action.status}
+                                  </span>
+                                </div>
+                                <div className="mt-3 text-sm text-gray-600">
+                                  <div>Responsável: {action.responsible?.name || '-'}</div>
+                                  <div>Prazo: {action.deadlineDate || '-'}</div>
+                                </div>
+                                {(action.events || []).length > 0 && (
+                                  <div className="mt-3 border-t pt-3">
+                                    <p className="text-xs font-medium text-gray-500 mb-2">Histórico</p>
+                                    <div className="space-y-1">
+                                      {action.events.slice(-3).map(event => (
+                                        <div key={event.id} className="text-xs text-gray-500">
+                                          {event.eventType}: {event.fromStatus || '-'} → {event.toStatus || '-'}
+                                        </div>
+                                      ))}
+                                    </div>
+                                  </div>
+                                )}
+                              </div>
+                            );
+                          })}
+                          {(evaluation.correctiveActions || []).length === 0 && (
+                            <p className="text-sm text-gray-500">Nenhuma ação corretiva vinculada.</p>
+                          )}
                         </div>
                       </div>
                       <div className="flex justify-end space-x-3">

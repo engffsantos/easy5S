@@ -44,7 +44,8 @@ def create_app():
         Question,
         Evaluation,
         Answer,
-        CorrectiveAction
+        CorrectiveAction,
+        CorrectiveActionEvent
     )
 
     # Registro dos blueprints

@@ -1,17 +1,22 @@
 import uuid
-from datetime import date
+from datetime import date, datetime
 
 from flask import Blueprint, jsonify, request
 from flask_jwt_extended import get_jwt_identity, jwt_required
 
 from app import db
-from app.models.corrective_action import CorrectiveAction
+from app.models.corrective_action import CorrectiveAction, CorrectiveActionEvent
 from app.models.environment import Environment
+from app.models.evaluation import Evaluation
+from app.models.question import Question
 from app.models.user import User
 from app.utils.permissions import roles_required
 
 
 actions_bp = Blueprint('actions', __name__, url_prefix='/api/actions')
+
+VALID_DEADLINE_TYPES = {'short', 'medium', 'long'}
+REVIEW_ROLES = {'admin', 'manager', 'inspector'}
 
 
 def _parse_date(value):
@@ -20,16 +25,44 @@ def _parse_date(value):
     return date.fromisoformat(value)
 
 
-def serialize_action(action):
+def create_action_event(action, event_type, user_id=None, from_status=None, to_status=None, observation=None):
+    event = CorrectiveActionEvent(
+        id=str(uuid.uuid4()),
+        action_id=action.id,
+        user_id=user_id,
+        event_type=event_type,
+        from_status=from_status,
+        to_status=to_status,
+        observation=observation,
+    )
+    db.session.add(event)
+    return event
+
+
+def serialize_event(event):
+    return {
+        'id': event.id,
+        'actionId': event.action_id,
+        'userId': event.user_id,
+        'eventType': event.event_type,
+        'fromStatus': event.from_status,
+        'toStatus': event.to_status,
+        'observation': event.observation,
+        'createdAt': event.created_at.isoformat() if event.created_at else None,
+    }
+
+
+def serialize_action(action, include_events=True):
     environment = Environment.query.get(action.environment_id) if action.environment_id else None
     responsible = User.query.get(action.employee_id) if action.employee_id else None
 
-    return {
+    result = {
         'id': action.id,
         'description': action.description,
         'environmentId': action.environment_id,
         'employeeId': action.employee_id,
         'evaluationId': action.evaluation_id,
+        'questionId': action.question_id,
         'deadlineType': action.deadline_type,
         'deadlineDate': action.deadline_date.isoformat() if action.deadline_date else None,
         'deadline': action.deadline_date.isoformat() if action.deadline_date else None,
@@ -46,6 +79,73 @@ def serialize_action(action):
             'name': responsible.name,
         } if responsible else None,
     }
+    if include_events:
+        result['events'] = [
+            serialize_event(event)
+            for event in sorted(action.events, key=lambda item: item.created_at or datetime.min)
+        ]
+    return result
+
+
+def validate_action_payload(data, require_deadline=False, require_question=False):
+    required_fields = ['environmentId', 'employeeId', 'description']
+    if require_deadline:
+        required_fields.extend(['deadlineType', 'deadlineDate'])
+    if require_question:
+        required_fields.append('questionId')
+
+    if not all(data.get(field) for field in required_fields):
+        return None, ({'error': 'Campos obrigatórios ausentes'}, 400)
+
+    environment = Environment.query.get(data['environmentId'])
+    if not environment:
+        return None, ({'error': 'Ambiente não encontrado'}, 404)
+
+    employee = User.query.get(data['employeeId'])
+    if not employee:
+        return None, ({'error': 'Responsável não encontrado'}, 404)
+
+    evaluation_id = data.get('evaluationId')
+    if evaluation_id and not Evaluation.query.get(evaluation_id):
+        return None, ({'error': 'Avaliação não encontrada'}, 404)
+
+    question_id = data.get('questionId')
+    if question_id and not Question.query.get(question_id):
+        return None, ({'error': 'Pergunta não encontrada'}, 404)
+
+    deadline_type = data.get('deadlineType')
+    if deadline_type and deadline_type not in VALID_DEADLINE_TYPES:
+        return None, ({'error': 'Tipo de prazo inválido'}, 400)
+
+    try:
+        deadline_date = _parse_date(data.get('deadlineDate'))
+    except ValueError:
+        return None, ({'error': 'Data limite inválida'}, 400)
+
+    return {
+        'environment': environment,
+        'employee': employee,
+        'deadline_date': deadline_date,
+    }, None
+
+
+def get_current_user():
+    user = User.query.get(get_jwt_identity())
+    if not user:
+        return None, (jsonify({'error': 'Usuário não encontrado'}), 404)
+    return user, None
+
+
+def can_review(user):
+    return user.role in REVIEW_ROLES
+
+
+def ensure_can_respond(action, user):
+    if can_review(user):
+        return None
+    if user.role == 'responsible' and action.employee_id == user.id:
+        return None
+    return jsonify({'error': 'Permissão negada'}), 403
 
 
 @actions_bp.route('/', methods=['GET'])
@@ -60,23 +160,34 @@ def list_actions():
 @roles_required('admin', 'manager', 'inspector')
 def create_action():
     data = request.get_json() or {}
-    required_fields = ['environmentId', 'employeeId', 'description']
-    if not all(data.get(field) for field in required_fields):
-        return jsonify({'error': 'Campos obrigatórios ausentes'}), 400
+    validated, error = validate_action_payload(data)
+    if error:
+        body, status = error
+        return jsonify(body), status
 
     action = CorrectiveAction(
         id=str(uuid.uuid4()),
         environment_id=data['environmentId'],
         employee_id=data['employeeId'],
         evaluation_id=data.get('evaluationId'),
+        question_id=data.get('questionId'),
         description=data['description'],
         deadline_type=data.get('deadlineType'),
-        deadline_date=_parse_date(data.get('deadlineDate')),
+        deadline_date=validated['deadline_date'],
         observation=data.get('observation'),
         proof_image_url=data.get('proofImageUrl'),
         status=data.get('status', 'open'),
     )
     db.session.add(action)
+    db.session.flush()
+    create_action_event(
+        action,
+        'created',
+        user_id=get_jwt_identity(),
+        from_status=None,
+        to_status=action.status,
+        observation=data.get('observation'),
+    )
     db.session.commit()
     return jsonify(serialize_action(action)), 201
 
@@ -88,28 +199,43 @@ def update_action(action_id):
     if not action:
         return jsonify({'error': 'Ação corretiva não encontrada'}), 404
 
-    current_user = User.query.get(get_jwt_identity())
-    if not current_user:
-        return jsonify({'error': 'Usuário não encontrado'}), 404
+    current_user, error = get_current_user()
+    if error:
+        return error
 
-    allowed_admin_update = current_user.role in {'admin', 'manager', 'inspector'}
-    allowed_responsible_update = current_user.role == 'responsible' and action.employee_id == current_user.id
-    if not allowed_admin_update and not allowed_responsible_update:
-        return jsonify({'error': 'Permissão negada'}), 403
+    permission_error = ensure_can_respond(action, current_user)
+    if permission_error:
+        return permission_error
 
     data = request.get_json() or {}
-    if allowed_admin_update:
+    previous_status = action.status
+
+    if can_review(current_user):
         action.description = data.get('description', action.description)
         action.environment_id = data.get('environmentId', action.environment_id)
         action.employee_id = data.get('employeeId', action.employee_id)
         action.evaluation_id = data.get('evaluationId', action.evaluation_id)
+        action.question_id = data.get('questionId', action.question_id)
         action.deadline_type = data.get('deadlineType', action.deadline_type)
         if 'deadlineDate' in data:
-            action.deadline_date = _parse_date(data.get('deadlineDate'))
+            try:
+                action.deadline_date = _parse_date(data.get('deadlineDate'))
+            except ValueError:
+                return jsonify({'error': 'Data limite inválida'}), 400
 
     action.observation = data.get('observation', action.observation)
     action.proof_image_url = data.get('proofImageUrl', action.proof_image_url)
-    action.status = data.get('status', 'answered' if allowed_responsible_update else action.status)
+    action.status = data.get('status', 'answered' if current_user.role == 'responsible' else action.status)
+
+    if action.status != previous_status:
+        create_action_event(
+            action,
+            'status_updated',
+            user_id=current_user.id,
+            from_status=previous_status,
+            to_status=action.status,
+            observation=data.get('observation'),
+        )
 
     db.session.commit()
     return jsonify(serialize_action(action)), 200
@@ -117,15 +243,78 @@ def update_action(action_id):
 
 @actions_bp.route('/<action_id>/respond', methods=['POST'])
 @jwt_required()
-@roles_required('responsible', 'admin', 'manager', 'inspector')
 def respond_action(action_id):
     action = CorrectiveAction.query.get(action_id)
     if not action:
         return jsonify({'error': 'Ação corretiva não encontrada'}), 404
 
+    current_user, error = get_current_user()
+    if error:
+        return error
+
+    permission_error = ensure_can_respond(action, current_user)
+    if permission_error:
+        return permission_error
+
     data = request.form if request.form else (request.get_json() or {})
+    previous_status = action.status
     action.observation = data.get('observation', action.observation)
     action.proof_image_url = data.get('proofImageUrl', action.proof_image_url)
     action.status = 'answered'
+    create_action_event(
+        action,
+        'answered',
+        user_id=current_user.id,
+        from_status=previous_status,
+        to_status=action.status,
+        observation=action.observation,
+    )
     db.session.commit()
     return jsonify(serialize_action(action)), 200
+
+
+def transition_action(action_id, target_status, event_type):
+    action = CorrectiveAction.query.get(action_id)
+    if not action:
+        return jsonify({'error': 'Ação corretiva não encontrada'}), 404
+
+    current_user, error = get_current_user()
+    if error:
+        return error
+
+    if not can_review(current_user):
+        return jsonify({'error': 'Permissão negada'}), 403
+
+    data = request.get_json() or {}
+    previous_status = action.status
+    action.status = target_status
+    if data.get('observation'):
+        action.observation = data['observation']
+    create_action_event(
+        action,
+        event_type,
+        user_id=current_user.id,
+        from_status=previous_status,
+        to_status=target_status,
+        observation=data.get('observation'),
+    )
+    db.session.commit()
+    return jsonify(serialize_action(action)), 200
+
+
+@actions_bp.route('/<action_id>/approve', methods=['POST'])
+@jwt_required()
+def approve_action(action_id):
+    return transition_action(action_id, 'approved', 'approved')
+
+
+@actions_bp.route('/<action_id>/reject', methods=['POST'])
+@jwt_required()
+def reject_action(action_id):
+    return transition_action(action_id, 'rejected', 'rejected')
+
+
+@actions_bp.route('/<action_id>/reopen', methods=['POST'])
+@jwt_required()
+def reopen_action(action_id):
+    return transition_action(action_id, 'in_progress', 'reopened')
