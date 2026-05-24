@@ -106,7 +106,7 @@ npm run build
 7. Nao criar mudancas grandes sem dividir em tarefas pequenas.
 8. Nao declarar uma tarefa como concluida sem teste manual ou automatizado minimo.
 9. Nao quebrar o fluxo existente de login, dashboard, ambientes e avaliacoes.
-10. Nao transformar o projeto em algo especifico demais do SENAI; o sistema deve permanecer aplicavel a empresas, escolas e ambientes produtivos.
+10. Nao transformar o projeto em algo especifico demais de uma unica instituicao; o sistema deve permanecer aplicavel a empresas, escolas e ambientes produtivos.
 
 ## Convencoes de backend
 

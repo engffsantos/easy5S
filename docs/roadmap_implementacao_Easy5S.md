@@ -100,7 +100,7 @@ GET /perguntas         # Filtro por ?escopo=geral|tipo|bloco|ambiente
 ### 📄 Geração de Relatórios
 **Opções de exportação:**
 1. PDF (WeasyPrint)
-   - Cabeçalho com logo SENAI
+   - Cabeçalho com logo da aplicação
    - Notas por pilar
    - Observações críticas
    - Gráfico evolutivo
@@ -172,7 +172,7 @@ jobs:
 
 ## 📈 Pós-lançamento
 - [ ] Monitoramento com Sentry (erros) + Grafana (métricas)
-- [ ] Feedback loops quinzenais com usuários SENAI
+- [ ] Feedback loops quinzenais com usuários da aplicação
 - [ ] Retrospectivas técnicas após cada sprint
 
 ---

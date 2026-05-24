@@ -31,7 +31,7 @@ const Navbar = () => {
         <div className="flex items-center justify-between h-16">
           <Link to="/" className="flex items-center text-primary-500">
             <ClipboardCheck className="h-8 w-8" />
-            <span className="ml-2 text-xl font-bold">5S SENAI</span>
+            <span className="ml-2 text-xl font-bold">Easy5S</span>
           </Link>
 
           {isAuthenticated && (

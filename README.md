@@ -1,8 +1,8 @@
 
-# 📋 Sistema de Avaliação 5S - SENAI Birigui
+# 📋 Easy5S - Sistema de Avaliação 5S
 
 ## ✨ Visão Geral
-O Sistema de Avaliação 5S é uma solução digital desenvolvida para modernizar e otimizar o processo de avaliação dos ambientes escolares do SENAI Birigui. A plataforma centraliza todas as etapas do processo 5S, desde o agendamento de vistorias até a geração de relatórios analíticos, promovendo uma cultura de melhoria contínua.
+O Easy5S é uma solução digital desenvolvida para modernizar e otimizar o processo de avaliação de ambientes. A plataforma centraliza todas as etapas do processo 5S, desde o agendamento de vistorias até a geração de relatórios analíticos, promovendo uma cultura de melhoria contínua.
 
 ---
 

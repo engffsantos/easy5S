@@ -2,13 +2,13 @@ export const mockUsers = [
   {
     id: '00000000-0000-0000-0000-000000000001',
     name: 'Administrador',
-    email: 'admin@senai.com',
+    email: 'admin@example.com',
     role: 'manager'
   },
   {
     id: '00000000-0000-0000-0000-000000000002',
     name: 'Inspetor',
-    email: 'inspetor@senai.com',
+    email: 'inspetor@example.com',
     role: 'inspector'
   }
 ];

@@ -5,7 +5,7 @@ from werkzeug.security import generate_password_hash
 app = create_app()
 
 with app.app_context():
-    user = User.query.filter_by(email="admin@senai.com").first()
+    user = User.query.filter_by(email="admin@example.com").first()
     if user:
         user.password = generate_password_hash("123")
         db.session.commit()

@@ -14,10 +14,10 @@ seed_bp = Blueprint("seed", __name__)
 
 
 USERS = [
-    ("Administrador", "admin@senai.com", "123", "admin"),
-    ("Gestor", "manager@senai.com", "123", "manager"),
-    ("Inspetor", "inspetor@senai.com", "123", "inspector"),
-    ("Responsável", "responsavel@senai.com", "123", "responsible"),
+    ("Administrador", "admin@example.com", "123", "admin"),
+    ("Gestor", "manager@example.com", "123", "manager"),
+    ("Inspetor", "inspetor@example.com", "123", "inspector"),
+    ("Responsável", "responsavel@example.com", "123", "responsible"),
 ]
 
 ENVIRONMENTS = [

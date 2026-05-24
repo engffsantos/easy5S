@@ -11,7 +11,7 @@ const Layout = ({ children }) => {
       <main className="flex-1">{children}</main>
       <footer className="bg-white py-4 shadow-inner">
         <div className="container mx-auto px-4 text-center text-sm text-gray-500">
-          &copy; {new Date().getFullYear()} Sistema de Avaliação 5S - SENAI Birigui
+          &copy; {new Date().getFullYear()} Easy5S - Sistema de Avaliação 5S
         </div>
       </footer>
     </div>
